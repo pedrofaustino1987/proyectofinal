@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⭕ Temporizador Presentación - 10 Minutos (8 Temas)</title>
+    <style>
+        /* --- Configuraciones de Apariencia: Colores de Misiones --- */
+        :root {
+            /* Colores de la Bandera de Misiones */
+            --color-rojo-misiones: #E74C3C; /* Rojo Federal */
+            --color-azul-misiones: #3498DB; /* Azul Republicano */
+            --color-blanco-misiones: white; /* Blanco */
+            
+            /* Asignación a los estados del temporizador */
+            --color-trabajo: var(--color-azul-misiones);      /* Círculo interior: Azul */
+            --color-descanso: #2ECC71;                        /* Mantener Verde para el botón START */
+            --color-preparacion: #F1C40F;                     /* Mantener Amarillo para Alerta/Preparación */
+            
+            --color-fondo: #1C1C1C; 
+            --color-texto: #ECF0F1; 
+            
+            --circle-size: 250px; 
+            
+            /* Dimensiones de los anillos (ajustadas para 250px) */
+            --round-radius: 120; 
+            --round-stroke-width: 7; 
+            --phase-radius: 95;  
+            --phase-stroke-width: 22; 
+            
+            --round-background-color: rgba(255, 255, 255, 0.08); 
+            --phase-background-color: transparent; 
+            
+            --round-progress-color: var(--color-blanco-misiones); /* Círculo exterior (progreso total): Blanco */
+
+            /* Colores de fondo (franja inclinada) */
+            --fondo-left: var(--color-rojo-misiones);   /* Rojo */
+            --fondo-right: var(--color-azul-misiones);  /* Azul */
+        }
+
+        /* --- Posicionamiento y Diseño --- */
+        body {
+            font-family: 'Arial Black', sans-serif;
+            margin: 0;
+            color: var(--color-texto);
+            text-align: center;
+            transition: none; 
+            width: 100vw; 
+            height: 100vh; 
+            cursor: default; 
+            
+            /* División inclinada 110 grados (más inclinada a la derecha) */
+            background: linear-gradient(110deg, var(--fondo-left) 50%, var(--fondo-right) 50%);
+        }
+
+        /* Contenedor del Círculo (Esquina Superior Izquierda) */
+        .container {
+            width: auto; 
+            background-color: transparent; 
+            padding: 0; 
+            border-radius: 10px;
+            box-shadow: none; 
+            
+            position: fixed; 
+            top: 0.1cm;       
+            left: 0.1cm;      
+            right: auto;     
+            bottom: auto;    
+            transform: none; 
+            margin: 0;      
+            
+            width: var(--circle-size); 
+            height: var(--circle-size);
+            z-index: 1000; 
+        }
+
+        /* --- Contenedor del Círculo --- */
+        .timer-circle-container {
+            position: relative;
+            width: var(--circle-size);
+            height: var(--circle-size);
+            margin: 0; 
+        }
+        
+        /* Texto central (solo números) */
+        #timer-text {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 3.0em; 
+            font-weight: 900; 
+            color: var(--current-status-color, var(--color-texto)); 
+            z-index: 10;
+            letter-spacing: 1px;
+            transition: font-size 0.3s ease; 
+        }
+        
+        /* --- Estilos SVG Anillos --- */
+        .progress-ring { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            transform: rotate(-90deg);
+            z-index: 5; 
+        }
+        /* Círculo de progreso de Ronda (Exterior - Blanco Misiones) */
+        #roundProgressCircle { 
+            transition: stroke-dashoffset 1s linear; 
+            stroke-width: var(--round-stroke-width); 
+            stroke: var(--round-progress-color); 
+        }
+        
+        /* Círculo de progreso de Fase (Interior - Azul/Amarillo) */
+        #progressCircle { 
+            transition: stroke-dashoffset 0.5s linear; 
+            stroke-width: var(--phase-stroke-width); 
+            stroke: var(--current-stroke-color, var(--color-texto)); 
+        }
+        /* Fondo blanco estático para el anillo de fase (Blanco Misiones) */
+        #phaseRing .phase-ring__background {
+            stroke-width: var(--phase-stroke-width); 
+            stroke: var(--color-blanco-misiones); 
+            fill: none;
+            r: var(--phase-radius); 
+            cx: 150; 
+            cy: 150;
+        }
+        
+        /* --- Clases dinámicas de estado --- */
+        .trabajo { --current-stroke-color: var(--color-trabajo); --current-status-color: var(--color-trabajo); }
+        .descanso { --current-stroke-color: var(--color-descanso); --current-status-color: var(--color-descanso); }
+        .preparacion { --current-stroke-color: var(--color-preparacion); --current-status-color: var(--color-preparacion); }
+        .completado { --current-stroke-color: #27ae60; --current-status-color: #27ae6o; }
+
+        /* Estilos para el rectángulo blanco sólido, con ancho ajustado (Blanco Misiones) */
+        .content-box {
+            position: absolute; 
+            top: 50%;           
+            right: 1cm; 
+            transform: translateY(-50%); 
+            width: 55vw;        
+            height: 70vh;       
+            background-color: var(--color-blanco-misiones); 
+            border: 2px solid black; 
+            box-sizing: border-box; 
+            z-index: 10;        
+            box-shadow: 0 0 0 4px #ccc; 
+            
+            /* Centrado del contenido */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Estilos para el texto dentro del rectángulo */
+        .content-text-style {
+            padding: 20px;
+            font-family: 'Arial Black', sans-serif;
+            font-size: 2.5em; /* Tamaño grande para que se vea bien */
+            font-weight: bold;
+            color: #333; /* Color oscuro para contraste con el fondo blanco */
+            text-align: center;
+            line-height: 1.2;
+            margin-top: -10%; /* Ajuste fino */
+            /* IMPORTANTE: Permitir que el contenido haga scroll si es necesario (como en ACTIVIDAD) */
+            width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        /* --- Estilos de la Información de Tema (SIGUIENTE / NOMBRE) --- */
+        .exercise-info {
+            position: fixed;
+            bottom: 20vh; 
+            left: 0.1cm;
+            text-align: left;
+            z-index: 100;
+        }
+
+        .text-label {
+            display: block; 
+            color: black;
+            font-weight: 900;
+            line-height: 1.1; 
+            padding: 2px 5px;
+            margin-top: 5px;
+            letter-spacing: 1px;
+            border-left: 2px solid black; 
+            border-top: 2px solid black; 
+            border-right: 2px solid black; 
+            border-bottom: 2px solid black; 
+            box-shadow: 2px 2px 0 0 black;
+        }
+
+        .text-label.next {
+            background-color: var(--color-trabajo); 
+            color: white;
+            font-size: 1.5em;
+            padding: 5px 8px; 
+            width: fit-content; 
+            margin-left: 20px; 
+        }
+
+        .text-label.current {
+            background-color: white;
+            color: black;
+            font-size: 3.5em; 
+            margin-left: 20px; 
+        }
+
+        /* --- Controles: Anclados a la Esquina Inferior Derecha --- */
+        .controls { 
+            position: fixed; 
+            bottom: 20px;      
+            right: 20px;       
+            
+            width: auto;       
+            max-width: none;
+            text-align: right; 
+            cursor: default; 
+            z-index: 100;      
+        }
+        .controls button { 
+            padding: 0; 
+            margin: 5px; 
+            font-size: 1.2em; 
+            font-weight: bold; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            transition: background-color 0.3s, transform 0.1s; 
+            width: 50px; 
+            height: 50px; 
+            
+            display: flex;             
+            justify-content: center;   
+            align-items: center;       
+            
+            float: none; 
+        }
+        .controls button:hover { opacity: 0.9; transform: translateY(-1px); }
+        
+        /* Colores específicos de los botones */
+        #startButton { background-color: var(--color-descanso); color: white; }
+        #pauseButton { background-color: var(--color-preparacion); color: #1C1C1C; }
+        #resetButton { background-color: #7F8C8D; color: white; }
+
+        /* Visibilidad inicial */
+        #startButton, #resetButton { display: inline-block; }
+        #pauseButton { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="timerContainer">
+        
+        <div class="timer-circle-container">
+            
+            <svg id="roundRing" class="progress-ring" viewBox="0 0 300 300">
+                <circle class="round-ring__background" r="120" cx="150" cy="150" />
+                <circle id="roundProgressCircle" r="120" cx="150" cy="150" /> 
+            </svg>
+
+            <svg id="phaseRing" class="progress-ring" viewBox="0 0 300 300">
+                <circle class="phase-ring__background" r="95" cx="150" cy="150" />
+                <circle id="progressCircle" class="progress-ring__circle" r="95" cx="150" cy="150" />
+            </svg>
+            
+            <div id="timer-text"></div> 
+        </div>
+    </div>
+    
+    
+<div class="content-box">
+    <div id="content-text" class="content-text-style">PRESTEMOS ATENCION - POR FAVOR</div>
+</div>
+
+    <div class="exercise-info">
+        <div id="next-label" class="text-label next">SIGUIENTE</div>
+        <div id="exercise-name" class="text-label current">INTRODUCCION</div>
+    </div>
+
+    <div class="controls">
+        <button id="startButton">▶️</button> 
+        <button id="pauseButton">⏹️</button>
+        <button id="resetButton">🔁</button>
+    </div>
+    
+    <script>
+        // --- Configuraciones de Presentación ---
+        const TIEMPO_PREPARACION = 5; // 5 segundos para la cuenta regresiva inicial
+        // 75 segundos por tema (1 min 15 seg)
+        const TIEMPO_TRABAJO = 75; 
+        const TIEMPO_DESCANSO = 0; 
+        // 8 rondas (temas)
+        const TOTAL_RONDAS = 8; 
+        
+        // CÁLCULO: 8 temas * 75 segundos = 600 segundos (10 minutos)
+        const TOTAL_TABATA_TIME = (TOTAL_RONDAS * TIEMPO_TRABAJO); 
+
+        // Constantes de radio
+        const ROUND_RADIUS = 120; 
+        const ROUND_CIRCUMFERENCE = 2 * Math.PI * ROUND_RADIUS;
+        const PHASE_RADIUS = 95;  
+        const PHASE_CIRCUMFERENCE = 2 * Math.PI * PHASE_RADIUS;
+        
+        // Lista de temas de la presentación
+        const EXERCISES = [
+            { name: "INTRODUCCION", duration: TIEMPO_TRABAJO },
+            { name: "OBJETIVO", duration: TIEMPO_TRABAJO },
+            { name: "DESCRIPCION", duration: TIEMPO_TRABAJO },
+            { name: "JUSTIFICACION", duration: TIEMPO_TRABAJO },
+            { name: "ACTIVIDAD", duration: TIEMPO_TRABAJO },
+            { name: "EVALUACION", duration: TIEMPO_TRABAJO },
+            { name: "AREA ESCOLAR", duration: TIEMPO_TRABAJO },
+            { name: "CONCLUSION", duration: TIEMPO_TRABAJO },
+        ];
+
+
+        // --- Elementos del DOM ---
+        const timerTextElement = document.getElementById('timer-text');
+        const progressCircle = document.getElementById('progressCircle'); 
+        const roundProgressCircle = document.getElementById('roundProgressCircle');
+        const startButton = document.getElementById('startButton');
+        const pauseButton = document.getElementById('pauseButton');
+        const resetButton = document.getElementById('resetButton');
+        const container = document.getElementById('timerContainer');
+        const nextLabelElement = document.getElementById('next-label');
+        const exerciseNameElement = document.getElementById('exercise-name');
+        const contentTextElement = document.getElementById('content-text');
+
+
+        // Inicializar propiedades del SVG
+        progressCircle.style.strokeDasharray = `${PHASE_CIRCUMFERENCE} ${PHASE_CIRCUMFERENCE}`;
+        roundProgressCircle.style.strokeDasharray = `${ROUND_CIRCUMFERENCE} ${ROUND_CIRCUMFERENCE}`;
+
+        // --- Variables de Estado ---
+        let currentRound = 0; 
+        let currentTime = TIEMPO_PREPARACION;
+        let isRunning = false;
+        let intervalId = null;
+        let currentState = 'LISTO'; 
+        let totalTimeForPhase = TIEMPO_PREPARACION; 
+        let elapsedTimeSinceStart = 0; 
+        let lastStateBeforePause = 'PREPARACION'; 
+        
+        // --- Funciones de Progreso del Círculo ---
+        function setPhaseProgress(percent) {
+            const offset = PHASE_CIRCUMFERENCE - ((100 - percent) / 100) * PHASE_CIRCUMFERENCE;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function setRoundProgress() {
+            let percent = 0;
+            
+            if (elapsedTimeSinceStart > 0) {
+                // Se utiliza el tiempo total de trabajo para el progreso de la ronda
+                percent = (elapsedTimeSinceStart / TOTAL_TABATA_TIME) * 100;
+            } else {
+                percent = 0;
+            }
+            
+            const offset = ROUND_CIRCUMFERENCE - (percent / 100) * ROUND_CIRCUMFERENCE;
+            roundProgressCircle.style.strokeDashoffset = offset;
+        }
+
+        // Función para formatear segundos a MM:SS
+        function formatTime(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const remainingSeconds = seconds % 60;
+            const paddedSeconds = remainingSeconds < 10 ? '0' + remainingSeconds : remainingSeconds;
+            return `${minutes}:${paddedSeconds}`;
+        }
+
+
+        // --- Actualización de Pantalla ---
+        function updateDisplay() {
+            
+            container.classList.remove('trabajo', 'descanso', 'preparacion', 'completado');
+
+            let classToApply = currentState.toLowerCase();
+            if (currentState === 'PAUSADO') {
+                classToApply = lastStateBeforePause.toLowerCase();
+            }
+            
+            if (['trabajo', 'descanso', 'preparacion', 'completado'].includes(classToApply)) {
+                container.classList.add(classToApply);
+            }
+
+            // Lógica para mostrar solo el tiempo o un icono
+            if (currentState === 'LISTO' || currentState === 'FINALIZADO') {
+                timerTextElement.textContent = ''; 
+                timerTextElement.style.fontSize = '3.0em';
+                exerciseNameElement.textContent = EXERCISES[0].name; // Muestra el primer tema
+                nextLabelElement.textContent = 'EN SUS MARCAS!'; 
+                // Color Rojo Misiones para el estado inicial
+                nextLabelElement.style.backgroundColor = 'var(--color-rojo-misiones)'; 
+            } else if (currentState === 'PAUSADO') {
+                timerTextElement.textContent = '⏸'; 
+                timerTextElement.style.fontSize = '3.0em';
+                
+            } else {
+                // Muestra el tiempo en formato MM:SS
+                timerTextElement.textContent = formatTime(currentTime); 
+                timerTextElement.style.fontSize = '2.5em'; 
+            }
+            
+            const phasePercent = (currentTime / totalTimeForPhase) * 100;
+            setPhaseProgress(phasePercent);
+            setRoundProgress(); 
+            
+            // Lógica de actualización de Texto de Tema
+            if (currentState === 'PREPARACION') {
+                const nextTopic = EXERCISES[0].name;
+                exerciseNameElement.textContent = nextTopic;
+                nextLabelElement.textContent = 'SIGUIENTE TEMA'; 
+                nextLabelElement.style.backgroundColor = 'var(--color-trabajo)'; // Azul
+                // El texto del content-box ya está establecido en startTimer
+                
+            } else if (currentState === 'TRABAJO') {
+                const currentTopicIndex = currentRound - 1;
+                exerciseNameElement.textContent = EXERCISES[currentTopicIndex].name;
+                
+                if (currentRound < TOTAL_RONDAS) {
+                    const nextTopicIndex = currentRound;
+                    nextLabelElement.textContent = 'SIGUIENTE: ' + EXERCISES[nextTopicIndex].name; 
+                    nextLabelElement.style.backgroundColor = 'var(--color-trabajo)'; // Azul
+                    
+                    // Aquí se asegura que solo los temas sin contenido especial usan textContent
+                    const specialTopics = ['INTRODUCCION', 'OBJETIVO', 'DESCRIPCION', 'JUSTIFICACION', 'ACTIVIDAD', 'EVALUACION'];
+                    if (!specialTopics.includes(EXERCISES[currentTopicIndex].name)) {
+                         // Para el resto de temas, solo el nombre (usamos textContent para limpiar HTML)
+                        contentTextElement.textContent = EXERCISES[currentTopicIndex].name; 
+                    }
+                    
+                } else {
+                    nextLabelElement.textContent = 'ÚLTIMO TEMA';
+                    nextLabelElement.style.backgroundColor = 'var(--color-trabajo)'; // Azul
+                    contentTextElement.textContent = EXERCISES[currentTopicIndex].name; 
+                }
+
+            } else if (currentState === 'DESCANSO') {
+                exerciseNameElement.textContent = "REST (ERROR)";
+                nextLabelElement.textContent = 'ERROR'; 
+                nextLabelElement.style.backgroundColor = 'red';
+                contentTextElement.textContent = "";
+            } else if (currentState === 'FINALIZADO') {
+                exerciseNameElement.textContent = "PRESENTACIÓN TERMINADA";
+                nextLabelElement.textContent = 'FINALIZADO';
+                nextLabelElement.style.backgroundColor = '#27ae60';
+                contentTextElement.textContent = "¡MUCHAS GRACIAS!"; 
+            }
+
+        }
+
+        // --- Lógica del Contador (Tick) ---
+        function tick() {
+            if (!isRunning) return;
+
+            currentTime--;
+            
+            if (currentState === 'TRABAJO') {
+                elapsedTimeSinceStart++;
+                setRoundProgress(); 
+            }
+            
+            updateDisplay(); 
+
+            if (currentTime <= 0) {
+                handleStateChange();
+            }
+        }
+        
+        // --- Manejo de Cambio de Estado (Modificada con Cita y Bibliografía) ---
+        function handleStateChange() {
+            if (currentState === 'PREPARACION') {
+                currentRound = 1; 
+                currentState = 'TRABAJO';
+                currentTime = TIEMPO_TRABAJO;
+                totalTimeForPhase = TIEMPO_TRABAJO;
+                
+                // Tema 1: INTRODUCCION y la cita de Wing
+                const currentTopicIndex = currentRound - 1;
+                
+                // Se combina el nombre del tema con la cita de Wing
+                contentTextElement.innerHTML = `
+                    <span style="display: block; font-size: 1.1em; margin-bottom: 20px;">
+                        ${EXERCISES[currentTopicIndex].name}
+                    </span>
+                    <p style="font-size: 0.6em; line-height: 1.4; font-style: italic; color: #555;">
+                        “...el proceso de pensamiento envuelto en formular un problema y sus soluciones de manera que las soluciones son representadas de una forma en que pueden ser llevadas a un agente de procesamiento de información.”
+                        <br><br>
+                        <span style="font-style: normal; font-size: 0.8em; color: #333;">— Ing. Jeannette Wing</span>
+                    </p>
+                `;
+
+            } else if (currentState === 'TRABAJO') {
+                currentRound++; 
+                
+                if (currentRound <= TOTAL_RONDAS) {
+                    currentState = 'TRABAJO'; 
+                    currentTime = TIEMPO_TRABAJO;
+                    totalTimeForPhase = TIEMPO_TRABAJO;
+                    
+                    const currentTopicIndex = currentRound - 1;
+                    const currentTopicName = EXERCISES[currentTopicIndex].name;
+
+                    // LÓGICA DE CONTENIDO DINÁMICO
+                    if (currentTopicName === 'OBJETIVO') {
+                        // **CONTENIDO ESPECÍFICO PARA OBJETIVO (Tema 2)**
+                        contentTextElement.innerHTML = `
+                            <span style="display: block; font-size: 1.1em; margin-bottom: 20px;">
+                                ${currentTopicName}
+                            </span>
+                            <div style="font-size: 0.5em; text-align: left; padding: 0 20px; line-height: 1.5; color: #333; font-weight: normal;">
+                                <p style="font-weight: bold; margin-bottom: 10px;">
+                                    REFERENCIA BIBLIOGRÁFICA PRINCIPAL:
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Libro:** Introducción al Pensamiento Computacional.
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Autor:** Fernando Bordignon - Alejandro Iglesias
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Año:** 2019
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Edición:** Primera
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Editorial:** Ministerio de Educación, Cultura, Ciencia y Tecnología
+                                </p>
+                            </div>
+                        `;
+                    } else if (currentTopicName === 'DESCRIPCION') {
+                        // **CONTENIDO ESPECÍFICO PARA DESCRIPCION (Tema 3)**
+                        contentTextElement.innerHTML = `
+                            <span style="display: block; font-size: 1.1em; margin-bottom: 20px;">
+                                ${currentTopicName}
+                            </span>
+                            <div style="font-size: 0.5em; text-align: left; padding: 0 20px; line-height: 1.5; color: #333; font-weight: normal;">
+                                <p style="font-weight: bold; margin-bottom: 10px;">
+                                    REFERENCIA TEÓRICA:
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Autor:** Bertrand Regader - Psicólogo Educativo
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Fuente/Artículo:** Etapas del desarrollo cognitivo de Jean Piaget (Psicología y Mente)
+                                </p>
+                                <p style="margin: 10px 0; word-break: break-all; font-size: 0.8em; font-weight: normal;">
+                                    [Enlace al Artículo](https://psicologiaymente.com/desarrollo/etapas-desarrollo-cognitivo-jean-piaget)
+                                </p>
+                            </div>
+                        `;
+                    } else if (currentTopicName === 'JUSTIFICACION') {
+                        // **CONTENIDO ESPECÍFICO PARA JUSTIFICACION (Tema 4)**
+                        contentTextElement.innerHTML = `
+                            <span style="display: block; font-size: 1.1em; margin-bottom: 20px;">
+                                ${currentTopicName}
+                            </span>
+                            <div style="font-size: 0.5em; text-align: left; padding: 0 20px; line-height: 1.5; color: #333; font-weight: normal;">
+                                <p style="font-weight: bold; margin-bottom: 10px;">
+                                    REFERENCIA METODOLÓGICA:
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Guía:** Guía de diseño de actividades con Minecraft Education
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Documento de referencia:** Minecraft Education Design Guide 2021
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Fuente:** Original en inglés, descargable desde la página oficial.
+                                </p>
+                                <p style="margin: 5px 0;">
+                                    **Traducción y edición:** Letcraft Educación
+                                </p>
+                            </div>
+                        `;
+                    } else if (currentTopicName === 'ACTIVIDAD') {
+                        // **CONTENIDO ESPECÍFICO PARA ACTIVIDAD (Tema 5)**
+                        // Ajustado para permitir scroll, manteniendo todo el contenido en el rectángulo.
+                        contentTextElement.innerHTML = `
+                            <span style="display: block; font-size: 1.1em; margin-bottom: 20px;">
+                                ${currentTopicName}
+                            </span>
+                            <div style="font-size: 0.45em; text-align: left; padding: 0 20px; line-height: 1.4; color: #333; font-weight: normal; max-height: 90%; overflow-y: auto;"> 
+                                <p style="font-weight: bold; margin-bottom: 8px; font-size: 1.1em;">
+                                    Propuesta de actividades: “MI ESCUELA MODELO”
+                                    <span style="font-weight: normal; font-size: 0.9em; display: block;">
+                                        (Para alumnos de 12 años)
+                                    </span>
+                                </p>
+                                
+                                <p style="margin-top: 5px; margin-bottom: 10px;">
+                                    Actividades que combinan el **Pensamiento Computacional** con el entorno inmersivo de **Minecraft Education**.
+                                </p>
+                                
+                                <p style="font-weight: bold; margin-bottom: 5px; color: var(--color-rojo-misiones);">FASE 1: Análisis del problema</p>
+                                <ul style="margin-left: 20px; padding: 0; list-style-type: disc;">
+                                    <li>**Descomposición y Abstracción:** Identificar y listar partes esenciales de la escuela (aulas, patio, etc.).</li>
+                                    <li>**Actividad Clave:** Crear un mapa mental o lista jerárquica. Definir 5 características innovadoras ("modelo").</li>
+                                </ul>
+
+                                <p style="font-weight: bold; margin-bottom: 5px; margin-top: 10px; color: var(--color-rojo-misiones);">FASE 2: Planificación y diseño</p>
+                                <ul style="margin-left: 20px; padding: 0; list-style-type: disc;">
+                                    <li>**Algoritmos:** Crear un plano detallado (boceto algorítmico).</li>
+                                    <li>**Enfoque PC:** Determinar la secuencia lógica de la construcción ("cimientos, paredes, techo...").</li>
+                                    <li>**Selección:** Identificar al menos dos sistemas automatizados (Redstone/Comandos).</li>
+                                </ul>
+
+                                <p style="font-weight: bold; margin-bottom: 5px; margin-top: 10px; color: var(--color-rojo-misiones);">FASE 3: Construcción de Minecraft</p>
+                                <ul style="margin-left: 20px; padding: 0; list-style-type: disc;">
+                                    <li>**Aplicación Práctica:** Construcción del modelo e integración de lógica (Redstone).</li>
+                                    <li>**Enfoque PC:** **Debugging (depuración)** del algoritmo. Revisar los pasos lógicos para corregir errores del sistema.</li>
+                                </ul>
+                            </div>
+                        `;
+                    } else if (currentTopicName === 'EVALUACION') {
+                        // **CONTENIDO ESPECÍFICO PARA EVALUACION (Tema 6) - Modificado a Párrafo**
+                        contentTextElement.innerHTML = `
+                            <span style="display: block; font-size: 1.1em; margin-bottom: 20px;">
+                                ${currentTopicName}
+                            </span>
+                            <div style="font-size: 0.6em; text-align: justify; padding: 0 20px; line-height: 1.6; color: #333; font-weight: normal;">
+                                <p style="font-weight: bold; margin-bottom: 15px; color: var(--color-rojo-misiones); font-size: 1.2em; text-align: center;">
+                                    CRITERIO DE EVALUACIÓN FINAL
+                                </p>
+                                <p style="margin-top: 10px; text-align: justify;">
+                                    La evaluación final se centrará en verificar que el 
+                                    <span style="font-style: italic; font-weight: bold;">algoritmo / código</span> 
+                                    diseñado sea **efectivo y eficiente** para resolver el problema original propuesto en la actividad. Un enfoque clave de esta evaluación es asegurar que la solución implementada 
+                                    <span style="font-weight: bold;">no contenga errores</span>, confirmando así el éxito en la **depuración (debugging)** del proceso lógico.
+                                </p>
+                            </div>
+                        `;
+                    } else {
+                         // Para el resto de temas (AREA ESCOLAR, CONCLUSION), solo el nombre
+                        contentTextElement.textContent = currentTopicName; 
+                    }
+                    
+                } else {
+                    clearInterval(intervalId);
+                    isRunning = false;
+                    currentState = 'FINALIZADO';
+                    
+                    startButton.style.display = 'none';
+                    pauseButton.style.display = 'none';
+                    
+                    updateDisplay(); 
+                    return;
+                }
+            } 
+            
+            lastStateBeforePause = currentState;
+            updateDisplay(); 
+        }
+
+        // --- Funciones de Control por Botón ---
+        
+        function startTimer() {
+            if (currentState === 'LISTO' || currentState === 'PAUSADO') {
+                isRunning = true;
+                
+                if (currentState === 'LISTO') {
+                    currentState = 'PREPARACION';
+                    // Título principal de la presentación durante la preparación
+                    contentTextElement.textContent = "ENSEÑANZA LOGICO-COMPUTACIONAL A TRAVES DEL JUEGO"; 
+                } else if (currentState === 'PAUSADO') {
+                    currentState = lastStateBeforePause; 
+                }
+                
+                intervalId = setInterval(tick, 1000);
+                
+                startButton.style.display = 'none';
+                pauseButton.style.display = 'inline-block';
+                updateDisplay();
+            }
+        }
+
+        function pauseTimer() {
+            if (isRunning) {
+                isRunning = false;
+                clearInterval(intervalId);
+                lastStateBeforePause = currentState;
+                currentState = 'PAUSADO';
+                
+                startButton.style.display = 'inline-block';
+                pauseButton.style.display = 'none';
+                updateDisplay();
+            }
+        }
+        
+        function resetTimer() {
+            clearInterval(intervalId);
+            isRunning = false;
+            
+            currentRound = 0;
+            currentTime = TIEMPO_PREPARACION;
+            currentState = 'LISTO'; 
+            lastStateBeforePause = 'PREPARACION';
+            totalTimeForPhase = TIEMPO_TRABAJO;
+            elapsedTimeSinceStart = 0; 
+            
+            progressCircle.style.strokeDashoffset = 0; 
+            roundProgressCircle.style.strokeDashoffset = ROUND_CIRCUMFERENCE; 
+            
+            startButton.style.display = 'inline-block';
+            pauseButton.style.display = 'none';
+            
+            // Texto inicial de atención
+            contentTextElement.textContent = "PRESTEMOS ATENCION - POR FAVOR"; 
+
+            updateDisplay();
+        }
+
+        // --- Manejadores de Eventos ---
+        startButton.addEventListener('click', startTimer);
+        pauseButton.addEventListener('click', pauseTimer);
+        resetButton.addEventListener('click', resetTimer);
+
+        // Inicializa la pantalla al cargar
+        resetTimer(); 
+    </script>
+</body>
+</html>
